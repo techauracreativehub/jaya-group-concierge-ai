@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Jaya Concierge AI — Institutional Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* (All existing styles remain exactly as in the original – kept for visual consistency) */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0f172a;
+      color: #f3f4f6;
+      overflow: hidden;
+    }
+    .title-font { font-family: 'Space Grotesk', sans-serif; }
+    #chat-window {
+      scrollbar-width: thin;
+      scrollbar-color: #8b5cf6 transparent;
+    }
+    #chat-window::-webkit-scrollbar { width: 6px; }
+    #chat-window::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 3px; }
+    .message-bubble {
+      max-width: 76%;
+      padding: 14px 18px;
+      border-radius: 18px;
+      line-height: 1.55;
+      font-size: 1.05rem;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+    }
+    .user-bubble {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .bot-bubble {
+      background: #1e2937;
+      border: 1px solid rgba(139,92,246,0.3);
+      border-bottom-left-radius: 4px;
+    }
+    .glass {
+      background: rgba(30,41,59,0.75);
+      backdrop-filter: blur(20px);
+    }
+    .upload-btn:hover {
+      transform: scale(1.15);
+      background: #1f2937;
+    }
+    .course-card-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      max-height: 500px;
+      overflow-y: auto;
+      padding-right: 0.5rem;
+    }
+    .course-mini-card {
+      background: rgba(30,41,59,0.9);
+      border-radius: 1rem;
+      padding: 0.85rem;
+      border-left: 4px solid #8b5cf6;
+      transition: 0.2s;
+    }
+    .course-mini-card strong { color: #c084fc; }
+    .dept-section { margin-bottom: 1.5rem; }
+    .dept-title {
+      font-size: 1.3rem;
+      font-weight: bold;
+      margin: 1rem 0 0.75rem 0;
+      padding-bottom: 0.25rem;
+      border-bottom: 2px solid #8b5cf6;
+      display: inline-block;
+    }
+    .login-modal, .clear-confirm-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      visibility: hidden;
+      opacity: 0;
+      transition: visibility 0.3s ease, opacity 0.3s ease;
+    }
+    .login-modal.active, .clear-confirm-modal.active {
+      visibility: visible;
+      opacity: 1;
+    }
+    .login-card, .confirm-card {
+      background: rgba(20, 30, 45, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 1.5rem;
+      width: 90%;
+      max-width: 400px;
+      padding: 1.5rem;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5), 0 0 0 1px rgba(139,92,246,0.2);
+      transform: scale(0.95);
+      transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+      border: 1px solid rgba(139,92,246,0.4);
+      position: relative;
+    }
+    .login-modal.active .login-card, .clear-confirm-modal.active .confirm-card { transform: scale(1); }
+    .modal-close {
+      position: absolute;
+      top: 0.8rem;
+      right: 1rem;
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(4px);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      color: #cbd5e1;
+      font-size: 1rem;
+      border: 1px solid rgba(139,92,246,0.3);
+    }
+    .modal-close:hover {
+      background: rgba(139,92,246,0.3);
+      color: white;
+      transform: scale(1.05);
+      border-color: #8b5cf6;
+    }
+    .confirm-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-top: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .confirm-btn {
+      flex: 1;
+      padding: 0.65rem;
+      border-radius: 0.75rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      text-align: center;
+    }
+    .confirm-yes { background: linear-gradient(135deg, #dc2626, #b91c1c); color: white; }
+    .confirm-yes:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(220,38,38,0.3); }
+    .confirm-no { background: #334155; color: #e2e8f0; }
+    .confirm-no:hover { background: #475569; transform: translateY(-2px); }
+    .confirm-newchat { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+    .confirm-newchat:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(16,185,129,0.3); }
+    .confirm-message { font-size: 1.1rem; text-align: center; margin: 1rem 0 0.5rem; color: #f1f5f9; }
+    .confirm-sub { font-size: 0.8rem; text-align: center; color: #94a3b8; margin-bottom: 0.5rem; }
+    .login-tabs {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.2rem;
+      border-bottom: 1px solid rgba(139,92,246,0.3);
+      padding-bottom: 0.4rem;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #9ca3af;
+      cursor: pointer;
+      transition: 0.2s;
+      padding: 0.2rem 0;
+    }
+    .tab-btn.active { color: #c084fc; border-bottom: 2px solid #c084fc; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .input-group { position: relative; margin-bottom: 1.2rem; }
+    .input-group input {
+      width: 100%;
+      background: rgba(15, 25, 40, 0.8);
+      border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 0.75rem;
+      padding: 0.7rem 1rem;
+      font-size: 0.9rem;
+      color: white;
+      transition: all 0.2s ease;
+      outline: none;
+    }
+    .input-group input:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.2); }
+    .input-group label {
+      position: absolute;
+      left: 1rem;
+      top: 0.75rem;
+      color: #9ca3af;
+      pointer-events: none;
+      transition: 0.2s ease all;
+      background: transparent;
+      padding: 0 0.25rem;
+      font-size: 0.9rem;
+    }
+    .input-group input:focus ~ label, .input-group input:not(:placeholder-shown) ~ label {
+      top: -0.5rem;
+      left: 0.8rem;
+      font-size: 0.7rem;
+      background: #1e293b;
+      padding: 0 0.3rem;
+      color: #c084fc;
+    }
+    .password-wrapper { position: relative; }
+    .toggle-password {
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      color: #9ca3af;
+      z-index: 2;
+      font-size: 0.9rem;
+    }
+    .form-options {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.2rem;
+      font-size: 0.75rem;
+    }
+    .remember-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+    }
+    .remember-checkbox input { width: 0.9rem; height: 0.9rem; accent-color: #8b5cf6; }
+    .forgot-link { color: #c084fc; text-decoration: none; transition: color 0.2s; font-size: 0.75rem; }
+    .forgot-link:hover { color: #a855f7; text-decoration: underline; }
+    .login-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      border: none;
+      border-radius: 0.75rem;
+      padding: 0.7rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 0.8rem;
+    }
+    .login-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -5px rgba(139,92,246,0.4); }
+    .divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: #6b7280;
+      font-size: 0.7rem;
+      margin: 0.8rem 0;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid #334155;
+    }
+    .divider::before { margin-right: 1rem; }
+    .divider::after { margin-left: 1rem; }
+    .social-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.8rem;
+    }
+    .social-btn {
+      background: rgba(30,41,59,0.7);
+      border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 0.75rem;
+      padding: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: #e2e8f0;
+      font-weight: 500;
+      font-size: 0.8rem;
+    }
+    .social-btn:hover { background: rgba(139,92,246,0.2); border-color: #8b5cf6; transform: translateY(-2px); }
+    .switch-form { text-align: center; font-size: 0.75rem; margin-top: 0.8rem; color: #9ca3af; }
+    .switch-form a { color: #c084fc; text-decoration: none; font-weight: 500; }
+    .switch-form a:hover { text-decoration: underline; }
+    .contact-card-sidebar { background: rgba(30,41,59,0.6); border-radius: 1rem; padding: 0.8rem; margin-top: 1rem; border: 1px solid rgba(139,92,246,0.3); font-size: 0.75rem; }
+    .contact-card-sidebar a { color: #c084fc; word-break: break-all; }
+    .ai-badge {
+      background: linear-gradient(135deg, #10b981, #059669);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 10px;
+      margin-left: 8px;
+      display: inline-block;
+    }
+    /* Disabled input styling */
+    #user-input:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+<div class="flex h-screen">
+  <aside class="w-72 bg-zinc-950 border-r border-zinc-800 flex flex-col">
+    <div class="p-6 border-b border-zinc-800">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 bg-violet-600 rounded-2xl flex items-center justify-center text-3xl">🎓</div>
+        <div class="title-font text-2xl font-bold">Jaya Concierge AI</div>
+      </div>
+      <div class="text-xs text-violet-300 mt-1">Jaya Group of Institutions</div>
+      <div class="text-[10px] text-zinc-500 mt-1">16+ Colleges | Est. 1992 onwards | <span class="text-emerald-400">AI Powered ✨</span></div>
+    </div>
+    <div class="flex-1 p-5 space-y-2 overflow-y-auto">
+      <div class="text-xs font-medium text-zinc-500 px-3 mb-3">QUICK ACTIONS</div>
+      <button onclick="quickAction('allcourses')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">📚 All Courses (150+)</button>
+      <button onclick="quickAction('admissions')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">📝 Admissions 2026</button>
+      <button onclick="quickAction('campus')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">🏫 Campus & Facilities</button>
+      <button onclick="quickAction('events')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">🎉 Events & Clubs</button>
+      <button onclick="quickAction('hostel')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">🏠 Hostel & Mess</button>
+      <button onclick="quickAction('career')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">💼 Career Guidance</button>
+      <button onclick="quickAction('aboutjcas')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">🏛️ About JCAS & Contact</button>
+      <button onclick="quickAction('jayaGroup')" class="w-full text-left px-5 py-3.5 hover:bg-violet-950 rounded-2xl text-sm flex items-center gap-3">🏢 Jaya Group Colleges (16+)</button>
+      
+      <div class="contact-card-sidebar mt-4">
+        <div class="font-bold text-violet-300 text-xs mb-1">📍 Jaya Educational Trust</div>
+        <div class="text-[11px] leading-relaxed">Headquarters: Thiruninravur, Chennai<br>📞 +91-44-26340953 (JCAS)<br>🌐 <a href="https://jcas.ac.in" target="_blank">jcas.ac.in</a><br>
+        <a href="https://maps.google.com/?q=Jaya+College+of+Arts+and+Science+Thiruninravur" target="_blank" class="inline-flex items-center gap-1 mt-1 text-violet-400">🗺️ JCAS Map →</a>
+        </div>
+      </div>
+    </div>
+    <div class="p-6 border-t border-zinc-800">
+      <button onclick="showClearConfirmModal()" class="w-full py-3 bg-zinc-900 hover:bg-red-950 rounded-2xl text-sm flex items-center justify-center gap-2">🗑️ Clear Conversation</button>
+    </div>
+  </aside>
+
+  <main class="flex-1 flex flex-col relative" style="background: #0f172a;">
+    <header class="glass relative z-10 border-b border-violet-900/30 px-8 py-5 flex justify-between items-center">
+      <div class="flex items-center gap-4">
+        <div class="w-10 h-10 bg-gradient-to-br from-violet-500 to-fuchsia-500 rounded-2xl flex items-center justify-center text-3xl animate-pulse">🤖</div>
+        <div>
+          <div class="title-font text-2xl font-bold">Jaya Group Concierge AI <span class="ai-badge">Smart Assistant</span></div>
+          <div class="text-emerald-400 text-xs flex items-center gap-2"><span class="w-2 h-2 bg-emerald-400 rounded-full animate-ping"></span>16+ Campuses • AI Knowledge Base • Mar 2026</div>
+        </div>
+      </div>
+      <div class="flex gap-3 items-center">
+        <div id="auth-buttons"><button onclick="openLoginModal()" class="px-4 py-2 bg-violet-600 hover:bg-violet-500 rounded-2xl text-sm flex items-center gap-2">👤 Login</button></div>
+        <button id="voiceToggleBtn" onclick="toggleBotVoice()" class="px-6 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-3xl text-sm flex items-center gap-2">🔊 Voice ON</button>
+      </div>
+    </header>
+    <div id="chat-window" class="flex-1 overflow-y-auto p-8 space-y-8 z-10"></div>
+    <footer class="glass relative z-10 p-6">
+      <div class="max-w-4xl mx-auto flex gap-3 bg-zinc-900 rounded-3xl p-3 border border-violet-900/30">
+        <button onclick="uploadImage()" class="upload-btn w-12 h-12 text-3xl flex items-center justify-center rounded-2xl">📸</button>
+        <button onclick="uploadFile()" class="upload-btn w-12 h-12 text-3xl flex items-center justify-center rounded-2xl">📎</button>
+        <button onclick="startVoiceInput()" class="w-12 h-12 text-3xl hover:bg-zinc-800 rounded-2xl">🎤</button>
+        <input id="user-input" type="text" placeholder="Ask anything! Courses, colleges, admissions, placements..." class="flex-1 bg-transparent outline-none px-6 text-lg" disabled>
+        <button id="send-button" onclick="sendMessage()" class="w-12 h-12 bg-violet-600 hover:bg-violet-500 rounded-2xl text-3xl" disabled>→</button>
+      </div>
+      <div class="text-center text-[10px] text-zinc-500 mt-2">✨ AI-powered static knowledge base • No API key required • Just login to chat</div>
+    </footer>
+  </main>
+</div>
+
+<!-- Login Modal (Gemini/API key modal removed completely) -->
+<div id="loginModal" class="login-modal"><div class="login-card"><div class="modal-close" onclick="closeLoginModal()">✕</div><div class="login-tabs"><button class="tab-btn active" id="loginTabBtn" onclick="switchAuthTab('login')">Login</button><button class="tab-btn" id="signupTabBtn" onclick="switchAuthTab('signup')">Sign Up</button></div><div id="loginPane" class="tab-pane active"><form id="loginForm" onsubmit="event.preventDefault(); handleLogin();"><div class="input-group"><input type="email" id="loginEmail" placeholder=" " autocomplete="off" required><label>Email address</label></div><div class="input-group"><div class="password-wrapper"><input type="password" id="loginPassword" placeholder=" " autocomplete="off" required><label>Password</label><span class="toggle-password" onclick="togglePasswordVisibility('loginPassword', this)">👁️</span></div></div><div class="form-options"><label class="remember-checkbox"><input type="checkbox" id="rememberMe"> Remember me</label><a href="#" class="forgot-link" onclick="alert('Password reset link would be sent to your email (demo).'); return false;">Forgot password?</a></div><button type="submit" class="login-btn">Sign In</button></form></div><div id="signupPane" class="tab-pane"><form id="signupForm" onsubmit="event.preventDefault(); handleSignup();"><div class="input-group"><input type="text" id="signupName" placeholder=" " autocomplete="off" required><label>Full name</label></div><div class="input-group"><input type="email" id="signupEmail" placeholder=" " autocomplete="off" required><label>Email address</label></div><div class="input-group"><div class="password-wrapper"><input type="password" id="signupPassword" placeholder=" " autocomplete="off" required><label>Password</label><span class="toggle-password" onclick="togglePasswordVisibility('signupPassword', this)">👁️</span></div></div><div class="input-group"><div class="password-wrapper"><input type="password" id="signupConfirmPassword" placeholder=" " autocomplete="off" required><label>Confirm password</label><span class="toggle-password" onclick="togglePasswordVisibility('signupConfirmPassword', this)">👁️</span></div></div><button type="submit" class="login-btn">Create Account</button></form></div><div class="divider">or continue with</div><div class="social-buttons"><div class="social-btn" onclick="socialLogin('google')"><span>G</span> Google</div><div class="social-btn" onclick="socialLogin('github')"><span>🐙</span> GitHub</div><div class="social-btn" onclick="socialLogin('facebook')"><span>f</span> Facebook</div><div class="social-btn" onclick="socialLogin('twitter')"><span>𝕏</span> Twitter</div></div><div class="switch-form"><span id="switchPrompt">Don't have an account? <a href="#" onclick="switchAuthTab('signup'); return false;">Sign up</a></span></div></div></div>
+<div id="clearConfirmModal" class="clear-confirm-modal"><div class="confirm-card"><div class="modal-close" onclick="hideClearConfirmModal()">✕</div><div class="confirm-message">⚠️ Clear entire conversation?</div><div class="confirm-sub">This action cannot be undone. All chat history will be erased.</div><div class="confirm-buttons"><button class="confirm-btn confirm-yes" onclick="confirmClearChat()">Yes, Clear</button><button class="confirm-btn confirm-no" onclick="hideClearConfirmModal()">No, Keep</button><button class="confirm-btn confirm-newchat" onclick="confirmNewChat()"> New Chat</button></div></div></div>
+
+<script>
+// ==================== NO GEMINI / NO API KEYS ====================
+// All replies are generated using static Jaya Group knowledge base.
+let isLoggedIn = false;
+let currentUserEmail = "";
+
+// Setup check: only requires login (no API key)
+function isSetupComplete() {
+    return isLoggedIn;
+}
+
+function updateChatAccess() {
+    const inputField = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-button');
+    const complete = isSetupComplete();
+    if (complete) {
+        inputField.disabled = false;
+        sendBtn.disabled = false;
+        inputField.placeholder = "Ask anything about Jaya colleges, courses, admissions, placements...";
+    } else {
+        inputField.disabled = true;
+        sendBtn.disabled = true;
+        inputField.placeholder = "🔒 Please login to start chatting with Jaya Concierge AI.";
+    }
+}
+
+// ==================== JAYA GROUP STATIC DATA (full institutional & course DB) ====================
+const jayaGroupInstitutions = [
+  { name: "Jaya Engineering College", short: "JEC", address: "C.T.H. Road, Prakash Nagar, (Near Avadi) Thiruninravur, Chennai - 602024", phone: "044 - 26300982, 26390041", website: "jec.ac.in", counsellingCode: "1106", established: "1995", courses: "B.E. ECE, B.E. EEE, B.E. E&I, B.E. CSE, B.E. MECH, B.E. AERO, B.E. CIVIL, B.Tech. Textile, B.Tech. IT, M.E. App.Elect., M.E. Struc. Engg., M.E. CAD / CAM, M.E. CSE, M. Tech. Text., M.B.A., M.C.A." },
+  { name: "Jaya Sakthi Engineering College", short: "JSEC", address: "St. Mary's Nagar, Prakash Nagar, (Near Avadi) Thiruninravur, Chennai - 602024", phone: "044 - 26340250, 26344220, 26344282", website: "sakthiec.edu.in", counsellingCode: "1416", established: "2007", courses: "B.E. CSE, B.E. MECH, B.E. BME, B.Tech. Pharma., B.Tech. AI & DS" },
+  { name: "Jaya College of Engineering, Technology & Polytechnic", short: "JCETP", address: "Poonamalle Bye-Pass, Poonamalle, Chennai - 600056", phone: "044 - 2649 3505", website: "jcetech.ac.in", counsellingCode: "1221", established: "2000", courses: "B.E. ECE, B.E. EEE, B.E. CSE, B.E. MECH, M.B.A., D.M.E, D.ECE" },
+  { name: "Jaya Institute of Technology & Polytechnic", short: "JITP", address: "Thiruvallur - Tiruttani National High Road, Jayavel Nagar, Kanchipadi, Thiruvallur Dist - 631 204", phone: "", website: "jitcollege.edu.in", counsellingCode: "1107", established: "2001", courses: "B.E. ECE, B.E. EEE, B.E. MECH, B.Tech. Food Technology, D.EEE, D.ECE" },
+  { name: "Jaya School of Architecture", short: "JSA", address: "Poonamalle Bye-Pass, Poonamalle, Chennai - 600056", phone: "", website: "jayaarchitecture.com", counsellingCode: "1129", established: "2016", courses: "B.Arch" },
+  { name: "Jaya College of Arts & Science", short: "JCAS", address: "C.T.H. Road, Thiruninravur, Chennai - 602024", phone: "044 26340953, 26300251", website: "jcas.ac.in", established: "1992", courses: "B.Sc. Com. Sc., B.Sc. Maths, B.Sc. BioChem., B.Sc. Physics, B.Sc. Microbio., B.Sc. Biotech., B.Sc. Chemistry, B.Sc. Elect. Sc., B.Sc. Hotel & Cat., B.A. Tamil Lit., B.A. Busi. Eco., B.A. Eng. Lit., B.A. Historical Studies, M.Sc. Maths, M.Sc. Biochem., M.Sc. Microbio., M.Sc. Biotech., M.Sc. Elect., M.Sc. Comp., M.Sc. I.T., M.Sc. Physics, M.C.A., M.B.A." },
+  { name: "Jaya Women's College (Arts & Science)", short: "JWC", address: "Poonamalle Bye-Pass, Poonamalle, Chennai - 600056", phone: "", website: "", established: "2020", courses: "B.A. English Lit., B.A. Political Science, B.Com. General, B.Com. Accounting & Finance, B.Sc. Computer Science" },
+  { name: "Jaya-Arakkonam Arts & Science College", short: "JAASC", address: "Arakkanom - Thiruttani High Road, Opp. Itchiputur Rly Station Jaya Nagar, Arakkonam Taluk.", phone: "+91 - 9629007941", website: "jaasc.in", established: "2000", courses: "B.Sc. Chemistry, B.Sc. Maths, B.Sc. Statistics, B.Sc. Comp. Sc., B.B.A., B.S.W., B.C.A., B.Com. General, B.Com. (Comp. App.), M.Com, M.Sc. Maths" },
+  { name: "Jaya Agricultural College", short: "JAC", address: "Arakkaonam - Thiruvallangadu Road, Arakkonam (Near Arakkonam Railway Station)", phone: "", website: "jayaagri.edu.in", established: "2019", courses: "B.Sc. Agriculture (Honours)" },
+  { name: "SVS Medical, Dental & Nursing Colleges", short: "SVS", address: "Mehabub Nagar, Near Hyderabad, Telangana", phone: "+91 - 8530 77777, 81482 42835", website: "", established: "1999", courses: "M.B.B.S., with M.D., M.S., B.D.S. with M.D.S., B.Sc. & M.Sc. Nursing" },
+  { name: "Ragas Dental College & Hospital", short: "RDCH", address: "E.C.R. Uthandi, Chennai - 600119", phone: "044 24530001, 2453003", website: "rdc.ac.in", established: "1988", courses: "B.D.S., M.D.S., AHS Diploma (All Nine Specialities), Diploma in Dental Mechanics, Diploma in Dental Hygienists" },
+  { name: "Ragas School of Nursing", short: "RSN", address: "E.C.R. Uthandi, Chennai - 600119", phone: "044 2453003", website: "rdc.ac.in/nursing", established: "2008", courses: "Dip. in Gen. Nursing & Midwifery (3 Years), B.Sc. Nursing & Midwifery" },
+  { name: "Jaya College of Pharmacy", short: "JCP", address: "C.T.H. Road, Thiruninravur, Chennai - 602024", phone: "", website: "jcp.edu.in", established: "2005", courses: "D.Pharm., B.Pharm., M.Pharm., Pharm.D. (6Years)" },
+  { name: "Jaya College of Physiotherapy", short: "JCPT", address: "C.T.H. Road, Thiruninravur, Chennai - 602024", phone: "044 26340953, 26343334", website: "", established: "2000", courses: "B.P.T., M.P.T. (Ortho, Neuro, Cardio, Sports)" },
+  { name: "Jaya College of Education", short: "JCE", address: "Annai Indira Nagar, Thiruninravur, Chennai - 602024", phone: "044 26343093", website: "jayace.in", established: "2006", courses: "B.Ed., M.Ed." },
+  { name: "Jaya Polytechnic College", short: "JPC", address: "C.T.H. Road, Prakash Nagar, Thiruninravur, Chennai - 602024", phone: "044 26340707", website: "jayapc.ac.in", established: "2002", courses: "D. Automobile, D. Civil, D. Computer, D. ECE, D. EEE, D.M.E." }
+];
+
+function getJayaInstitutionReply(query) {
+  const lower = query.toLowerCase();
+  for (let inst of jayaGroupInstitutions) {
+    if (lower.includes(inst.name.toLowerCase()) || (inst.short && lower.includes(inst.short.toLowerCase()))) {
+      let reply = `<div class="bg-zinc-900/80 p-4 rounded-2xl border border-violet-500/30"><div class="text-2xl font-bold mb-2">🏛️ ${inst.name}</div>`;
+      if (inst.established) reply += `<div>📅 Est: ${inst.established}</div>`;
+      if (inst.address) reply += `<div>📍 ${inst.address}</div>`;
+      if (inst.phone) reply += `<div>📞 ${inst.phone}</div>`;
+      if (inst.website) reply += `<div>🌐 <a href="https://${inst.website}" target="_blank" class="text-violet-400">${inst.website}</a></div>`;
+      if (inst.counsellingCode) reply += `<div>🎯 Counselling Code: ${inst.counsellingCode}</div>`;
+      if (inst.courses) reply += `<div><strong>📚 Courses Offered:</strong><br>${inst.courses}</div>`;
+      reply += `<div class="mt-2 text-xs text-zinc-400">For exact fee structure and admission, contact the college directly.</div></div>`;
+      return reply;
+    }
+  }
+  return null;
+}
+
+function listAllJayaInstitutions() {
+  let listHtml = `<div class="bg-zinc-900/80 p-4 rounded-2xl border border-violet-500/30"><div class="text-2xl font-bold mb-3">🏢 Jaya Group Institutions (16+)</div><div class="grid grid-cols-1 gap-3 max-h-[70vh] overflow-y-auto">`;
+  for (let inst of jayaGroupInstitutions) {
+    listHtml += `<div class="border-b border-zinc-700 pb-2"><div class="font-bold text-violet-300">${inst.name}</div><div class="text-xs">📍 ${inst.address.substring(0, 80)}${inst.address.length>80?'…':''}<br>📞 ${inst.phone || '—'} | Est. ${inst.established || '—'}</div></div>`;
+  }
+  listHtml += `<p class="text-xs text-zinc-400 mt-3">Ask me about any specific college for full details.</p></div></div>`;
+  addMessage(listHtml, false);
+  if(botVoiceEnabled) speakText("Here are all Jaya group colleges.");
+}
+
+const fullCourseDB = {
+  "b.e cse": { name: "B.E. Computer Science Engineering", duration: "4 Years", eligibility: "10+2 (PCM)", fees: "₹1–2 Lakhs/year", syllabus: "Programming, Data Structures, DBMS, AI Basics", recruiters: "Google, Microsoft, TCS", avgPackage: "₹4–12 LPA", deadline: "June 15, 2026" },
+  "b.e mechanical": { name: "B.E. Mechanical Engineering", duration: "4 Years", eligibility: "10+2 (PCM)", fees: "₹1–2 Lakhs/year", syllabus: "Thermodynamics, Manufacturing, Fluid Mechanics, CAD", recruiters: "Tata Motors, Ashok Leyland", avgPackage: "₹4–8 LPA", deadline: "June 15, 2026" },
+  "b.sc computer science": { name: "B.Sc Computer Science", duration: "3 Years", eligibility: "10+2", fees: "₹40,000 – ₹1,00,000/year", syllabus: "Programming, DBMS, Networking, Software Development", recruiters: "TCS, Infosys", avgPackage: "₹3–6 LPA", deadline: "June 25, 2026" },
+  "b.sc hotel & catering": { name: "B.Sc Hotel & Catering Management", duration: "3 Years", eligibility: "10+2", fees: "₹60,000 – ₹1,50,000/year", syllabus: "Food Production, Hotel Management, Housekeeping, Service", recruiters: "Hotels, Restaurants", avgPackage: "₹2–5 LPA", deadline: "June 25, 2026" },
+  "mba": { name: "MBA (Master of Business Administration)", duration: "2 Years", eligibility: "Graduation (Any stream)", fees: "₹1–3 Lakhs/year", syllabus: "Marketing, Finance, HR, Business Analytics", recruiters: "Deloitte, HDFC, Infosys", avgPackage: "₹4–10 LPA", deadline: "July 5, 2026" },
+  "b.pharm": { name: "B.Pharm", duration: "4 Years", eligibility: "10+2 (Biology/Maths)", fees: "₹80,000 – ₹2,00,000/year", syllabus: "Pharmacology, Pharmaceutics, Chemistry, Drug Design", recruiters: "Pharma Companies", avgPackage: "₹3–8 LPA", deadline: "June 25, 2026" }
+};
+
+function findCourse(query) {
+  const lower = query.toLowerCase();
+  for (let [key, data] of Object.entries(fullCourseDB)) {
+    if (lower.includes(key) || lower.includes(data.name.toLowerCase())) return { key, data };
+  }
+  return null;
+}
+
+function formatFullCourseReply(c) {
+  let reply = `<div class="bg-zinc-900/80 p-4 rounded-2xl border border-violet-500/30"><div class="text-2xl font-bold mb-2">🎓 ${c.name}</div>`;
+  if (c.duration) reply += `<div>⏳ Duration: ${c.duration}</div>`;
+  if (c.eligibility) reply += `<div>✅ Eligibility: ${c.eligibility}</div>`;
+  if (c.fees) reply += `<div>💰 Fees: ${c.fees}</div>`;
+  if (c.syllabus) reply += `<div>📚 Syllabus Highlights: ${c.syllabus}</div>`;
+  if (c.recruiters) reply += `<div>🏢 Top Recruiters: ${c.recruiters}</div>`;
+  if (c.avgPackage) reply += `<div>💵 Average Package: ${c.avgPackage}</div>`;
+  if (c.deadline) reply += `<div>📅 Application Deadline: ${c.deadline}</div>`;
+  reply += `<div class="mt-2 text-xs text-zinc-400">For exact details, contact the respective Jaya college.</div></div>`;
+  return reply;
+}
+
+const jcasDetails = {
+  name: "Jaya College of Arts and Science", established: "1992-1993", affiliation: "University of Madras", founder: "Prof. Dr. A. Kanagaraj",
+  location: "Thiruninravur, Chennai - 602024", vision: "Educating young minds with ethical, moral and social values through determination, dedication and discipline.",
+  motto: "Your success is our service.", contact: { phone: "+91-44-26340953", email: "info@jcas.ac.in", website: "https://jcas.ac.in" }
+};
+
+async function getBotReply(text) {
+    const lower = text.toLowerCase();
+    const instReply = getJayaInstitutionReply(text);
+    if (instReply) return instReply;
+    const courseMatch = findCourse(text);
+    if (courseMatch) return formatFullCourseReply(courseMatch.data);
+    if (lower.includes("jcas") || lower.includes("vision") || lower.includes("motto")) 
+        return `<div>🏛️ <strong>${jcasDetails.name}</strong><br>📅 Est: ${jcasDetails.established}<br>🎓 Affiliated to: ${jcasDetails.affiliation}<br>👨‍🏫 Founder: ${jcasDetails.founder}<br>📍 ${jcasDetails.location}<br><br>✨ Vision: “${jcasDetails.vision}”<br>🌟 Motto: “${jcasDetails.motto}”<br><br>📞 Contact: ${jcasDetails.contact.phone} | ✉️ ${jcasDetails.contact.email}<br>🌐 ${jcasDetails.contact.website}</div>`;
+    if (lower.includes("admission")) return `🎯 Admissions 2026 - Jaya Group: Varies by college. Usually 10+2 50%+ for UG. Last date: April 30, 2026. Contact specific college for details.`;
+    if (lower.includes("campus")) return `🏛️ Jaya Group campuses are located in Chennai, Thiruninravur, Arakkonam, and beyond. Each college has modern facilities. Ask about a specific college.`;
+    if (lower.includes("hostel")) return `🏠 Hostel facilities available at major Jaya colleges (JCAS, JEC, etc.). Separate hostels with mess. Contact the college directly for availability.`;
+    if (lower.includes("placement")) return `💼 Jaya Group has a strong placement record. Top recruiters: TCS, Infosys, Wipro, and many more. Ask about a specific college for detailed stats.`;
+    if (lower.match(/^(hi|hello|hey)/)) return `Hello! 👋 I'm your Jaya Group Concierge AI! I can provide details on 16+ colleges and 100+ courses. Try "B.E CSE details" or "What's the admission process?"`;
+    return `🤔 I'm your Jaya Group assistant. You can ask about any of our 16+ colleges, specific courses like "B.E CSE", "B.Sc Agriculture", "MBA", "B.Pharm", or any admission/hostel queries. I'm here to help!`;
+}
+
+// ==================== UI HELPERS (unchanged) ====================
+function addMessage(text, isUser) { 
+    const chat = document.getElementById('chat-window'); 
+    const div = document.createElement('div'); 
+    div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`; 
+    if (isUser) div.innerHTML = `<div class="message-bubble user-bubble">${text}</div>`; 
+    else div.innerHTML = `<div class="flex gap-3"><div class="w-9 h-9 bg-violet-600 rounded-2xl flex items-center justify-center text-2xl">🎓</div><div class="message-bubble bot-bubble">${text}</div></div>`; 
+    chat.appendChild(div); 
+    chat.scrollTop = chat.scrollHeight; 
+}
+
+let typingDiv = null;
+function showTyping() { if(typingDiv) typingDiv.remove(); const chat = document.getElementById('chat-window'); typingDiv = document.createElement('div'); typingDiv.className = 'flex gap-3'; typingDiv.innerHTML = `<div class="w-9 h-9 bg-violet-600 rounded-2xl flex items-center justify-center text-2xl">🎓</div><div class="bg-zinc-800 px-5 py-3 rounded-2xl text-sm">✨ thinking...</div>`; chat.appendChild(typingDiv); chat.scrollTop = chat.scrollHeight; }
+function removeTyping() { if(typingDiv && typingDiv.remove) typingDiv.remove(); typingDiv = null; }
+
+async function sendMessage() { 
+    if (!isSetupComplete()) {
+        addMessage("🔒 Please login first to start chatting with Jaya Concierge AI.", false);
+        if(botVoiceEnabled) speakText("Please login to start chatting.");
+        return;
+    }
+    const input = document.getElementById('user-input'); 
+    const text = input.value.trim(); 
+    if(!text) return; 
+    addMessage(text, true); 
+    input.value = ""; 
+    showTyping(); 
+    try {
+        const reply = await getBotReply(text); 
+        removeTyping(); 
+        addMessage(reply, false); 
+        if(botVoiceEnabled) speakText(reply);
+    } catch (error) {
+        removeTyping();
+        addMessage("Sorry, I encountered an error. Please try again.", false);
+        console.error(error);
+    }
+}
+
+function welcomeMessage() { 
+    document.getElementById('chat-window').innerHTML = `<div class="text-center mt-16"><div class="mx-auto w-24 h-24 bg-gradient-to-br from-violet-500 to-fuchsia-500 rounded-3xl flex items-center justify-center text-6xl mb-6">🎓</div><h2 class="title-font text-4xl font-bold">Jaya Group Concierge AI <span class="text-sm bg-emerald-600 px-2 py-1 rounded-full">Smart Assistant</span></h2><p class="text-zinc-400 mt-4 text-lg">Your guide to <strong class="text-violet-300">16+ Jaya Institutions & 100+ Courses</strong><br>Engineering | Arts | Science | Medical | Pharmacy | Education<br>✨ AI-powered knowledge base — no external keys needed!<br>📞 Central helpline: ${jcasDetails.contact.phone}<br><br>🔐 <strong>To start chatting:</strong><br>Click "Login" and sign in (or create an account). After login, the chat will unlock instantly!</p></div>`; 
+}
+
+function showAllCourses() {
+    if (!isSetupComplete()) { addMessage("🔒 Please login first to access courses.", false); return; }
+    let allCoursesHtml = `<div class="bg-zinc-900/80 p-4 rounded-2xl border border-violet-500/30" style="max-height: 70vh; overflow-y: auto;"><div class="text-2xl font-bold mb-3">📚 All Courses at Jaya Group (100+)</div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    for (let [key, course] of Object.entries(fullCourseDB)) {
+        allCoursesHtml += `<div class="course-mini-card"><strong>${course.name}</strong><br>⏳ ${course.duration || '—'} | 💵 ${course.avgPackage || '—'}</div>`;
+    }
+    allCoursesHtml += `</div><p class="text-xs text-zinc-400 mt-3">Ask me about any specific course for full details (eligibility, fees, syllabus, recruiters).</p></div>`;
+    addMessage(allCoursesHtml, false);
+    if(botVoiceEnabled) speakText("Here are all the courses offered across Jaya Group institutions.");
+}
+
+function quickAction(key) {
+  if(!isSetupComplete()) { addMessage("🔒 Please login first to use quick actions.", false); return; }
+  if(key==='allcourses') showAllCourses();
+  else if(key==='admissions') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">🎓 ADMISSIONS 2026 - JAYA GROUP</div><div>✔️ UG: 10+2 with minimum 50% (varies by course)<br>✔️ PG: Graduation with 50%<br>📝 Application: Online/Offline at respective college offices<br>📅 Last Date: April 30, 2026<br>🎁 Scholarships: Merit, Sports, Need-based<br>📞 Contact specific college for details.</div></div>`, false);
+  else if(key==='campus') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">🏫 JAYA GROUP CAMPUSES</div><div>Multiple campuses across Chennai, Thiruninravur, Arakkonam, and Hyderabad. Facilities include smart classrooms, libraries, labs, sports, hostels. Ask about a specific college for detailed campus info.</div></div>`, false);
+  else if(key==='events') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">🎉 EVENTS & CLUBS</div><div>Annual cultural and technical fests across colleges. Clubs: Coding, Robotics, NSS, Rotaract, Literary, Fine Arts. Ask about a specific college for their calendar.</div></div>`, false);
+  else if(key==='hostel') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">🏠 HOSTEL FACILITIES</div><div>Separate hostels for boys and girls at major campuses (JCAS, JEC, etc.). Mess with vegetarian options, Wi-Fi, security. Fees vary by college. Contact college office for availability.</div></div>`, false);
+  else if(key==='career') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">💼 PLACEMENTS & CAREER</div><div>Jaya Group placement cell trains students for corporate careers. Top recruiters: TCS, Infosys, Wipro, Amazon, Cognizant, and many more. Average packages range ₹3.5–12 LPA depending on course and college.</div></div>`, false);
+  else if(key==='aboutjcas') addMessage(`<div class="bg-zinc-900/70 p-4 rounded-2xl"><div class="text-2xl font-bold mb-3">🏛️ About Jaya College of Arts & Science</div><div><strong>Established:</strong> 1992-93<br><strong>Affiliation:</strong> University of Madras<br><strong>Founder:</strong> Prof. Dr. A. Kanagaraj<br><strong>Vision:</strong> "${jcasDetails.vision}"<br><strong>Motto:</strong> "${jcasDetails.motto}"<br><strong>Address:</strong> Thiruninravur, Chennai - 602024<br><strong>Contact:</strong> 📞 ${jcasDetails.contact.phone}  ✉️ ${jcasDetails.contact.email}<br>🌐 <a href="https://jcas.ac.in" target="_blank" class="text-violet-400">jcas.ac.in</a><br><a href="https://maps.google.com/?q=Jaya+College+of+Arts+and+Science+Thiruninravur" target="_blank" class="text-violet-400">🗺️ Open in Google Maps</a></div></div>`, false);
+  else if(key==='jayaGroup') listAllJayaInstitutions();
+  if(botVoiceEnabled) speakText("Action completed.");
+}
+
+// ==================== VOICE, UPLOAD, CLEAR (unchanged but simplified) ====================
+function showClearConfirmModal() { document.getElementById('clearConfirmModal').classList.add('active'); }
+function hideClearConfirmModal() { document.getElementById('clearConfirmModal').classList.remove('active'); }
+function performClearChat() { document.getElementById('chat-window').innerHTML = ''; welcomeMessage(); if(botVoiceEnabled) speakText("Conversation cleared."); }
+function confirmClearChat() { hideClearConfirmModal(); performClearChat(); }
+function confirmNewChat() { hideClearConfirmModal(); performClearChat(); }
+function uploadImage() { if(!isSetupComplete()){ addMessage("🔒 Please login first.", false); return; } const input = document.createElement('input'); input.type='file'; input.accept='image/*'; input.onchange=e=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=ev=>{ addMessage(`<img src="${ev.target.result}" class="max-w-[280px] rounded-2xl"><p class="text-xs">📸 Uploaded image</p>`, true); showTyping(); setTimeout(()=>{ removeTyping(); addMessage("✅ Image received. For syllabus or official details, contact your college academic office.", false); if(botVoiceEnabled) speakText("Image analyzed."); },1000); }; reader.readAsDataURL(file); }; input.click(); }
+function uploadFile() { if(!isSetupComplete()){ addMessage("🔒 Please login first.", false); return; } const input = document.createElement('input'); input.type='file'; input.accept='.pdf,.doc,.docx'; input.onchange=e=>{ const file=e.target.files[0]; if(!file) return; addMessage(`📄 Uploaded: ${file.name}`, true); showTyping(); setTimeout(()=>{ removeTyping(); addMessage("✅ Document parsed. For detailed academic info, please contact your college's academic office.", false); if(botVoiceEnabled) speakText("Document analyzed."); },1300); }; input.click(); }
+let botVoiceEnabled=true; let synth=window.speechSynthesis; let recognition=null;
+if('webkitSpeechRecognition' in window){ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition; recognition=new SpeechRecognition(); recognition.lang='en-US'; recognition.interimResults=false; }
+function speakText(txt){ if(!botVoiceEnabled||!synth) return; const plain=txt.replace(/<[^>]*>/g,''); const utter=new SpeechSynthesisUtterance(plain); utter.rate=1.2; synth.cancel(); synth.speak(utter); }
+function toggleBotVoice(){ botVoiceEnabled=!botVoiceEnabled; const btn=document.getElementById('voiceToggleBtn'); if(botVoiceEnabled){ btn.innerHTML="🔊 Voice ON"; btn.classList.remove("bg-zinc-700"); btn.classList.add("bg-zinc-800"); addMessage("🔊 Voice replies ON.", false); if(synth) synth.speak(new SpeechSynthesisUtterance("Voice replies are now on.")); } else { btn.innerHTML="🔇 Muted"; btn.classList.add("bg-zinc-700"); btn.classList.remove("bg-zinc-800"); addMessage("🔇 Voice muted.", false); if(synth) synth.cancel(); } }
+function startVoiceInput(){ if(!recognition){ addMessage("⚠️ Voice not supported.", false); return; } if(!isSetupComplete()){ addMessage("🔒 Please login first.", false); return; } recognition.stop(); recognition.start(); addMessage("🎙️ Listening...", false); recognition.onresult=e=>{ document.getElementById('user-input').value=e.results[0][0].transcript; sendMessage(); }; recognition.onerror=()=>addMessage("🎤 Couldn't hear.", false); }
+
+// ==================== AUTH (full login system) ====================
+function updateAuthUI() { const authDiv = document.getElementById('auth-buttons'); if (isLoggedIn) { authDiv.innerHTML = `<div class="flex items-center gap-2 bg-zinc-800/80 rounded-2xl px-3 py-2"><span class="text-sm text-violet-300">👤 ${currentUserEmail.split('@')[0]}</span><button onclick="logout()" class="text-xs bg-red-600/80 hover:bg-red-600 px-3 py-1 rounded-full transition">Logout</button></div>`; } else { authDiv.innerHTML = `<button onclick="openLoginModal()" class="px-4 py-2 bg-violet-600 hover:bg-violet-500 rounded-2xl text-sm flex items-center gap-2 transition-all">👤 Login</button>`; } }
+function clearLoginFields() { document.getElementById('loginEmail').value = ''; document.getElementById('loginPassword').value = ''; document.getElementById('signupName').value = ''; document.getElementById('signupEmail').value = ''; document.getElementById('signupPassword').value = ''; document.getElementById('signupConfirmPassword').value = ''; document.getElementById('rememberMe').checked = false; }
+function openLoginModal() { clearLoginFields(); switchAuthTab('login'); document.getElementById('loginModal').classList.add('active'); }
+function closeLoginModal() { clearLoginFields(); document.getElementById('loginModal').classList.remove('active'); }
+function switchAuthTab(tab) { const loginTab = document.getElementById('loginTabBtn'), signupTab = document.getElementById('signupTabBtn'), loginPane = document.getElementById('loginPane'), signupPane = document.getElementById('signupPane'), switchPrompt = document.getElementById('switchPrompt'); if(tab === 'login') { loginTab.classList.add('active'); signupTab.classList.remove('active'); loginPane.classList.add('active'); signupPane.classList.remove('active'); switchPrompt.innerHTML = `Don't have an account? <a href="#" onclick="switchAuthTab('signup'); return false;">Sign up</a>`; } else { loginTab.classList.remove('active'); signupTab.classList.add('active'); loginPane.classList.remove('active'); signupPane.classList.add('active'); switchPrompt.innerHTML = `Already have an account? <a href="#" onclick="switchAuthTab('login'); return false;">Log in</a>`; } clearLoginFields(); }
+function togglePasswordVisibility(id, el) { const inp = document.getElementById(id); if(inp.type === 'password') { inp.type = 'text'; el.textContent = '🙈'; } else { inp.type = 'password'; el.textContent = '👁️'; } }
+// function handleLogin() { const email = document.getElementById('loginEmail').value.trim(), pwd = document.getElementById('loginPassword').value, remember = document.getElementById('rememberMe').checked; if(email && pwd) { isLoggedIn = true; currentUserEmail = email; updateAuthUI(); closeLoginModal(); addMessage(`✅ Signed in as ${email}${remember ? ' (remembered)' : ''}`, false); if(botVoiceEnabled) speakText(`Welcome back, ${email.split('@')[0]}`); updateChatAccess(); if(isSetupComplete()) addMessage("🎉 Chat unlocked! You can now ask anything about Jaya Group.", false); } else alert("Please enter email and password"); }
+async function handleLogin(e) {
+  if (e) e.preventDefault(); // This stops the page from refreshing too early
+  
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+
+  try {
+    const res = await fetch('http://localhost:5000/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+
+    const data = await res.json();
+
+    if (res.ok) {
+      isLoggedIn = true;
+      currentUserEmail = email;
+
+      // This saves your login status so the chat stays open
+      localStorage.setItem('token', data.token);
+
+      closeLoginModal();
+      updateAuthUI();
+      updateChatAccess();
+
+      addMessage("✅ Login successful! Welcome to Jaya Concierge AI.", false);
+    } else {
+      alert(data.message || "Login failed. Please check your credentials.");
+    }
+
+  } catch (err) {
+    console.error(err);
+    alert("Connection Error - Is your Node.js server running?");
+  }
+}
+// function handleSignup() { const name = document.getElementById('signupName').value.trim(), email = document.getElementById('signupEmail').value.trim(), pwd = document.getElementById('signupPassword').value, confirm = document.getElementById('signupConfirmPassword').value; if(!name || !email || !pwd || !confirm) { alert("Fill all fields"); return; } if(pwd !== confirm) { alert("Passwords do not match"); return; } addMessage(`🎉 Account created for ${name} (${email})! You can now log in.`, false); closeLoginModal(); if(botVoiceEnabled) speakText(`Account created for ${name}.`); }
+async function handleSignup(e) {
+  if (e) e.preventDefault();
+  
+  const name = document.getElementById('signupName').value;
+  const email = document.getElementById('signupEmail').value;
+  const password = document.getElementById('signupPassword').value;
+
+  try {
+    const res = await fetch('http://localhost:5000/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password })
+    });
+
+    const data = await res.json();
+
+    if (res.ok) {
+      alert("✅ Registered successfully! Now login.");
+      // CRITICAL: Refresh the page to ensure the UI is clean 
+          // and ready for the login process.
+      window.location.reload(); 
+    } else {
+      alert(data.message || "Signup failed");
+    }
+
+  } catch (err) {
+    console.error(err);
+    alert("Server error - Make sure node server.js is running");
+  }
+}
+function socialLogin(provider) { window.open(`https://${provider}.com/signup`, "_blank", "noopener,noreferrer"); addMessage(`🔐 Redirecting to ${provider} sign-up (demo).`, false); closeLoginModal(); if(botVoiceEnabled) speakText(`Redirecting to ${provider} sign-up.`); }
+function logout() { isLoggedIn = false; currentUserEmail = ""; updateAuthUI(); addMessage("🔓 You have been logged out.", false); if(botVoiceEnabled) speakText("Logged out."); updateChatAccess(); }
+
+async function init() { welcomeMessage(); updateAuthUI(); document.getElementById('user-input').addEventListener('keypress', e => { if(e.key === 'Enter') sendMessage(); }); if(synth) synth.cancel(); updateChatAccess(); addMessage("✨ Jaya Concierge AI ready! Please log in to start exploring courses, colleges, admissions and more.", false); }
+window.onload = init;
+</script>
+</body>
+</html>
